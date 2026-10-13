@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AuthProvider } from './contexts/AuthContext';
 import { Navbar } from './components/layout/Navbar';
 import { Hero } from './components/home/Hero';
 import { SkillsSection } from './components/home/SkillsSection';
@@ -8,16 +9,17 @@ import { Footer } from './components/layout/Footer';
 import { ChallengeModal } from './components/modals/ChallengeModal';
 import { AuthModal } from './components/modals/AuthModal';
 import { PolicyModal } from './components/modals/PolicyModal';
+import { UserDashboardModal } from './components/dashboard/UserDashboardModal';
 import { SAMPLE_CHALLENGES } from './types/skills';
 import type { ChallengePreview } from './types/skills';
 
-export default function App() {
+function MainApp() {
   const [selectedChallenge, setSelectedChallenge] = useState<ChallengePreview | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [dashboardModalOpen, setDashboardModalOpen] = useState(false);
   const [policyType, setPolicyType] = useState<'privacy' | 'terms' | null>(null);
 
   const handleStartPrimaryAssessment = () => {
-    // Open the primary sample challenge (B2B SaaS Lead Gen)
     setSelectedChallenge(SAMPLE_CHALLENGES[0]);
   };
 
@@ -32,8 +34,10 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 selection:bg-blue-600 selection:text-white">
       {/* Navigation */}
       <Navbar
-        onStartAssessment={() => setAuthModalOpen(true)}
+        onStartAssessment={handleStartPrimaryAssessment}
         onExploreSkills={handleScrollToSkills}
+        onOpenAuth={() => setAuthModalOpen(true)}
+        onOpenDashboard={() => setDashboardModalOpen(true)}
       />
 
       {/* Main Content Sections */}
@@ -57,6 +61,8 @@ export default function App() {
       <ChallengeModal
         challenge={selectedChallenge}
         onClose={() => setSelectedChallenge(null)}
+        onOpenAuth={() => setAuthModalOpen(true)}
+        onOpenDashboard={() => setDashboardModalOpen(true)}
       />
 
       <AuthModal
@@ -64,10 +70,26 @@ export default function App() {
         onClose={() => setAuthModalOpen(false)}
       />
 
+      <UserDashboardModal
+        isOpen={dashboardModalOpen}
+        onClose={() => setDashboardModalOpen(false)}
+        onStartNewAssessment={() => {
+          setSelectedChallenge(SAMPLE_CHALLENGES[0]);
+        }}
+      />
+
       <PolicyModal
         type={policyType}
         onClose={() => setPolicyType(null)}
       />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <MainApp />
+    </AuthProvider>
   );
 }

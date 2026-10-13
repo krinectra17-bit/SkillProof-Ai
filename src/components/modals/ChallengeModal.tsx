@@ -1,34 +1,138 @@
 import { useState } from 'react';
-import { X, Clock, Award, CheckCircle2, AlertCircle, Send } from 'lucide-react';
+import {
+  X,
+  Clock,
+  Award,
+  CheckCircle2,
+  AlertCircle,
+  Send,
+  Loader2,
+  Lock,
+} from 'lucide-react';
 import type { ChallengePreview } from '../../types/skills';
+import { useAuth } from '../../contexts/useAuth';
+import { supabase } from '../../lib/supabase';
 
 interface ChallengeModalProps {
   challenge: ChallengePreview | null;
   onClose: () => void;
+  onOpenAuth: () => void;
+  onOpenDashboard: () => void;
 }
 
-export function ChallengeModal({ challenge, onClose }: ChallengeModalProps) {
+export function ChallengeModal({
+  challenge,
+  onClose,
+  onOpenAuth,
+  onOpenDashboard,
+}: ChallengeModalProps) {
+  const { user } = useAuth();
   const [submissionText, setSubmissionText] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [submissionId, setSubmissionId] = useState<string | null>(null);
   const [validationError, setValidationError] = useState('');
+  const [dbNotice, setDbNotice] = useState<string | null>(null);
 
   if (!challenge) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!user) {
+      setValidationError('You must be signed in to submit an assessment and record your progress.');
+      return;
+    }
+
     if (submissionText.trim().length < 50) {
       setValidationError('Please provide a substantive response (at least 50 characters) addressing the deliverables.');
       return;
     }
 
     setValidationError('');
-    setSubmitted(true);
+    setDbNotice(null);
+    setIsSubmitting(true);
+
+    try {
+      // 1. Find or match the challenge ID in Supabase
+      let challengeDbId: string | null = null;
+
+      const { data: challengeRecord } = await supabase
+        .from('challenges')
+        .select('id')
+        .eq('slug', challenge.id)
+        .maybeSingle();
+
+      if (challengeRecord?.id) {
+        challengeDbId = challengeRecord.id;
+      } else {
+        // Fallback: search by title
+        const { data: titleRecord } = await supabase
+          .from('challenges')
+          .select('id')
+          .ilike('title', `%${challenge.title}%`)
+          .maybeSingle();
+
+        if (titleRecord?.id) {
+          challengeDbId = titleRecord.id;
+        }
+      }
+
+      // If challenges table is empty or unseeded, we use a deterministic UUID or query
+      if (!challengeDbId) {
+        // Look up any challenge in DB or note that seed migration needs to run
+        const { data: anyChallenge } = await supabase
+          .from('challenges')
+          .select('id')
+          .limit(1)
+          .maybeSingle();
+
+        if (anyChallenge?.id) {
+          challengeDbId = anyChallenge.id;
+        }
+      }
+
+      if (!challengeDbId) {
+        setDbNotice(
+          'Note: The database challenges table is not yet seeded in Supabase. Please apply the migration files via the Supabase SQL editor to link challenges relationally.'
+        );
+      }
+
+      // If we have a challenge ID, insert real record
+      if (challengeDbId) {
+        const { data: newSub, error: insertError } = await supabase
+          .from('submissions')
+          .insert({
+            user_id: user.id,
+            challenge_id: challengeDbId,
+            content: submissionText.trim(),
+            status: 'pending_evaluation',
+          })
+          .select('id')
+          .single();
+
+        if (insertError) {
+          console.warn('[SkillProof AI] Submissions insert error:', insertError.message);
+          setDbNotice(`Supabase response: ${insertError.message}`);
+        } else if (newSub) {
+          setSubmissionId(newSub.id);
+        }
+      }
+
+      setSubmitted(true);
+    } catch (err) {
+      setValidationError((err as Error).message || 'Failed to submit response.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const resetForm = () => {
     setSubmissionText('');
     setSubmitted(false);
+    setSubmissionId(null);
     setValidationError('');
+    setDbNotice(null);
   };
 
   return (
@@ -108,7 +212,7 @@ export function ChallengeModal({ challenge, onClose }: ChallengeModalProps) {
           <div className="border-t border-slate-100 pt-4">
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
               <Award className="h-4 w-4 text-blue-600" />
-              Rubric Evaluation Focus
+              Authoritative Rubric Criteria
             </h4>
             <div className="mt-2 flex flex-wrap gap-2">
               {challenge.evaluationFocus.map((crit, idx) => (
@@ -127,21 +231,29 @@ export function ChallengeModal({ challenge, onClose }: ChallengeModalProps) {
             {!submitted ? (
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label
-                    htmlFor="submission"
-                    className="block text-xs font-bold uppercase tracking-wider text-slate-900 mb-1"
-                  >
-                    Your Solution Draft
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label
+                      htmlFor="submission"
+                      className="block text-xs font-bold uppercase tracking-wider text-slate-900"
+                    >
+                      Your Practical Solution Draft
+                    </label>
+                    {!user && (
+                      <span className="text-[11px] text-amber-600 flex items-center gap-1 font-medium">
+                        <Lock className="h-3 w-3" />
+                        Sign in required to save
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs text-slate-500 mb-2">
-                    Enter your campaign strategy, audience segments, budget distribution, or ad copy variants below.
+                    Enter your campaign architecture, audience definitions, ad copy variants, or budget rationale below.
                   </p>
                   <textarea
                     id="submission"
                     rows={6}
                     value={submissionText}
                     onChange={(e) => setSubmissionText(e.target.value)}
-                    placeholder="Draft your response here. For example:&#10;1. Target Audience: B2B operations leaders in companies with 50-200 employees...&#10;2. Channel Budget: $5,000 LinkedIn Sponsored InMail, $3,000 Google Search...&#10;3. Ad Copy Variations..."
+                    placeholder="Draft your response here. For example:&#10;1. Target Audience: B2B operations leaders in companies with 50-200 employees...&#10;2. Channel Budget: $5,000 LinkedIn Sponsored Content, $3,000 Google Search...&#10;3. Ad Copy Variations..."
                     className="w-full rounded-lg border border-slate-300 p-3 text-xs text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
                   />
                   <div className="flex justify-between items-center mt-1 text-[11px] text-slate-500">
@@ -157,44 +269,92 @@ export function ChallengeModal({ challenge, onClose }: ChallengeModalProps) {
                   </div>
                 )}
 
-                <div className="flex items-center justify-between pt-2">
-                  <span className="text-[11px] text-slate-400">
-                    Frontend prototype validation active.
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+                  <span className="text-[11px] text-slate-500">
+                    {user
+                      ? `Signed in as ${user.email}. Ready to save submission.`
+                      : 'Create a free account to track results.'}
                   </span>
-                  <button
-                    type="submit"
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 cursor-pointer"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    <span>Validate &amp; Submit Draft</span>
-                  </button>
+
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                    {!user ? (
+                      <button
+                        type="button"
+                        onClick={onOpenAuth}
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      >
+                        <Lock className="h-3.5 w-3.5" />
+                        <span>Sign In to Submit</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="submit"
+                        disabled={isSubmitting}
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 cursor-pointer disabled:opacity-50"
+                      >
+                        {isSubmitting ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <span>Saving to Supabase...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Send className="h-3.5 w-3.5" />
+                            <span>Submit Solution</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
                 </div>
               </form>
             ) : (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-6 text-center space-y-3">
-                <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-                  <CheckCircle2 className="h-6 w-6" />
+              <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-6 text-center space-y-3">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-blue-100 text-blue-600">
+                  <CheckCircle2 className="h-7 w-7" />
                 </div>
-                <h4 className="text-sm font-bold text-slate-900">
-                  Submission Validated Successfully
+                <h4 className="text-base font-bold text-slate-900">
+                  Assessment Submission Recorded
                 </h4>
+
+                <div className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1 text-xs font-semibold text-blue-700 border border-blue-200 shadow-2xs">
+                  <span className="h-2 w-2 rounded-full bg-blue-600 animate-pulse" />
+                  STATUS: PENDING EVALUATION
+                </div>
+
                 <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
-                  Your response met the required structure. In Phase 4, submissions will be securely processed by the Supabase Edge Function with Google Gemini evaluation.
+                  Your response has been saved. In Phase 4, the Supabase Edge Function will evaluate this submission against the authoritative rubric using Google Gemini.
                 </p>
-                <div className="pt-2 flex justify-center gap-3">
+
+                {submissionId && (
+                  <p className="text-[11px] text-slate-500 font-mono">
+                    Record ID: {submissionId}
+                  </p>
+                )}
+
+                {dbNotice && (
+                  <div className="rounded-lg bg-amber-50 p-3 text-[11px] text-amber-800 border border-amber-200 text-left">
+                    {dbNotice}
+                  </div>
+                )}
+
+                <div className="pt-3 flex flex-wrap justify-center gap-3">
                   <button
                     type="button"
                     onClick={resetForm}
-                    className="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
                   >
-                    Edit Response
+                    Edit / New Attempt
                   </button>
                   <button
                     type="button"
-                    onClick={onClose}
-                    className="rounded-lg bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                    onClick={() => {
+                      onClose();
+                      onOpenDashboard();
+                    }}
+                    className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer shadow-sm"
                   >
-                    Done
+                    View in My Dashboard
                   </button>
                 </div>
               </div>
