@@ -37,6 +37,14 @@ export function UserDashboardModal({
     let isMounted = true;
 
     async function loadSubmissions() {
+      if (!supabase) {
+        if (isMounted) {
+          setErrorMessage('Supabase is not configured in the environment.');
+          setIsLoading(false);
+        }
+        return;
+      }
+
       try {
         const { data, error } = await supabase
           .from('submissions')

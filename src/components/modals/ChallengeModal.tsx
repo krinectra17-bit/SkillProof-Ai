@@ -54,6 +54,12 @@ export function ChallengeModal({
     setIsSubmitting(true);
 
     try {
+      if (!supabase) {
+        setDbNotice('Supabase is not configured in the environment.');
+        setSubmitted(true);
+        return;
+      }
+
       // 1. Find or match the challenge ID in Supabase
       let challengeDbId: string | null = null;
 

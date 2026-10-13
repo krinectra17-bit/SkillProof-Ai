@@ -16,6 +16,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState<boolean>(Boolean(isSupabaseConfigured));
 
   const fetchProfile = useCallback(async (userId: string) => {
+    if (!supabase) return;
+
     try {
       const { data, error } = await supabase
         .from('profiles')
@@ -43,7 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user, fetchProfile]);
 
   useEffect(() => {
-    if (!isSupabaseConfigured) {
+    if (!isSupabaseConfigured || !supabase) {
       return;
     }
 
@@ -78,6 +80,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [fetchProfile]);
 
   const signInWithEmail = async (email: string, password: string) => {
+    if (!supabase) {
+      return { error: 'Supabase authentication is not configured in environment.' };
+    }
+
     try {
       const { error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
@@ -98,6 +104,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     password: string,
     displayName: string
   ) => {
+    if (!supabase) {
+      return { error: 'Supabase authentication is not configured in environment.' };
+    }
+
     try {
       const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
@@ -122,7 +132,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     try {
-      await supabase.auth.signOut();
+      if (supabase) {
+        await supabase.auth.signOut();
+      }
     } catch (err) {
       console.error('[SkillProof AI] Sign out error:', err);
     } finally {
@@ -133,6 +145,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const sendPasswordReset = async (email: string) => {
+    if (!supabase) {
+      return { error: 'Supabase authentication is not configured in environment.' };
+    }
+
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
         redirectTo: `${window.location.origin}/reset-password`,
