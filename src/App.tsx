@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { LayoutDashboard, Sparkles, ArrowRight } from 'lucide-react';
 import { AuthProvider } from './contexts/AuthContext';
+import { useAuth } from './contexts/useAuth';
 import { Navbar } from './components/layout/Navbar';
 import { Hero } from './components/home/Hero';
 import { SkillsSection } from './components/home/SkillsSection';
@@ -14,10 +16,43 @@ import { SAMPLE_CHALLENGES } from './types/skills';
 import type { ChallengePreview } from './types/skills';
 
 function MainApp() {
+  const { user, profile } = useAuth();
   const [selectedChallenge, setSelectedChallenge] = useState<ChallengePreview | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [dashboardModalOpen, setDashboardModalOpen] = useState(false);
   const [policyType, setPolicyType] = useState<'privacy' | 'terms' | null>(null);
+
+  // Sync dashboard open state with URL hash (#dashboard or #assessments)
+  useEffect(() => {
+    const handleHash = () => {
+      const hash = window.location.hash.toLowerCase();
+      if (hash === '#dashboard' || hash === '#assessments' || hash === '#results') {
+        setDashboardModalOpen(true);
+      }
+    };
+
+    handleHash();
+    window.addEventListener('hashchange', handleHash);
+    return () => window.removeEventListener('hashchange', handleHash);
+  }, []);
+
+  const handleOpenDashboard = () => {
+    setDashboardModalOpen(true);
+    if (window.location.hash !== '#dashboard') {
+      window.location.hash = 'dashboard';
+    }
+  };
+
+  const handleCloseDashboard = () => {
+    setDashboardModalOpen(false);
+    if (
+      window.location.hash === '#dashboard' ||
+      window.location.hash === '#assessments' ||
+      window.location.hash === '#results'
+    ) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  };
 
   const handleStartPrimaryAssessment = () => {
     setSelectedChallenge(SAMPLE_CHALLENGES[0]);
@@ -37,8 +72,37 @@ function MainApp() {
         onStartAssessment={handleStartPrimaryAssessment}
         onExploreSkills={handleScrollToSkills}
         onOpenAuth={() => setAuthModalOpen(true)}
-        onOpenDashboard={() => setDashboardModalOpen(true)}
+        onOpenDashboard={handleOpenDashboard}
       />
+
+      {/* Authenticated User Quick-Access Banner */}
+      {user && (
+        <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 text-white px-4 py-3 sm:px-6 shadow-xs border-b border-blue-800/80">
+          <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs sm:text-sm">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-500/30 text-blue-300 shrink-0">
+                <Sparkles className="h-3.5 w-3.5 text-blue-200" />
+              </span>
+              <span>
+                Welcome back,{' '}
+                <strong className="font-semibold text-white">
+                  {profile?.display_name || user.email?.split('@')[0]}
+                </strong>
+                ! View your evaluated assessments and AI feedback reports in your dashboard.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleOpenDashboard}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-1.5 text-xs font-bold text-blue-900 hover:bg-blue-50 transition shadow-xs shrink-0 cursor-pointer"
+            >
+              <LayoutDashboard className="h-3.5 w-3.5 text-blue-600" />
+              <span>View My Assessments</span>
+              <ArrowRight className="h-3.5 w-3.5 text-blue-600" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Main Content Sections */}
       <main className="flex-1">
@@ -62,17 +126,18 @@ function MainApp() {
         challenge={selectedChallenge}
         onClose={() => setSelectedChallenge(null)}
         onOpenAuth={() => setAuthModalOpen(true)}
-        onOpenDashboard={() => setDashboardModalOpen(true)}
+        onOpenDashboard={handleOpenDashboard}
       />
 
       <AuthModal
         isOpen={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
+        onLoginSuccess={handleOpenDashboard}
       />
 
       <UserDashboardModal
         isOpen={dashboardModalOpen}
-        onClose={() => setDashboardModalOpen(false)}
+        onClose={handleCloseDashboard}
         onStartNewAssessment={() => {
           setSelectedChallenge(SAMPLE_CHALLENGES[0]);
         }}

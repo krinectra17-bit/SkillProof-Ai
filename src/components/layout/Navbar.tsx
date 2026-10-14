@@ -45,7 +45,17 @@ export function Navbar({
         </a>
 
         {/* Desktop Navigation */}
-        <nav className="hidden md:flex md:items-center md:gap-8 text-sm font-medium text-slate-600" aria-label="Main Navigation">
+        <nav className="hidden md:flex md:items-center md:gap-7 text-sm font-medium text-slate-600" aria-label="Main Navigation">
+          {user && (
+            <button
+              type="button"
+              onClick={onOpenDashboard}
+              className="inline-flex items-center gap-1.5 font-semibold text-blue-600 hover:text-blue-700 transition-colors cursor-pointer"
+            >
+              <LayoutDashboard className="h-4 w-4" />
+              <span>My Assessments</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onExploreSkills}
@@ -69,15 +79,17 @@ export function Navbar({
           {isLoading ? (
             <div className="h-8 w-24 animate-pulse rounded-lg bg-slate-100" />
           ) : user ? (
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={onOpenDashboard}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-lg bg-blue-50 border border-blue-200 px-3.5 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100/80 transition cursor-pointer shadow-2xs"
+                title={`Signed in as ${user.email}`}
               >
                 <LayoutDashboard className="h-4 w-4 text-blue-600" />
-                <span>
-                  {profile?.display_name || user.email?.split('@')[0] || 'Dashboard'}
+                <span>My Dashboard</span>
+                <span className="max-w-[120px] truncate text-[11px] font-normal text-blue-600/80">
+                  ({profile?.display_name || user.email?.split('@')[0]})
                 </span>
               </button>
               <button
@@ -127,6 +139,19 @@ export function Navbar({
       {mobileMenuOpen && (
         <div className="border-b border-slate-200 bg-white px-4 pt-3 pb-6 md:hidden">
           <div className="space-y-1">
+            {user && (
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenDashboard();
+                  closeMobileMenu();
+                }}
+                className="flex items-center gap-2 w-full text-left rounded-md px-3 py-2 text-base font-semibold text-blue-600 bg-blue-50/60 hover:bg-blue-100/60"
+              >
+                <LayoutDashboard className="h-5 w-5 text-blue-600" />
+                <span>My Assessments</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -163,9 +188,9 @@ export function Navbar({
           <div className="mt-5 space-y-2 border-t border-slate-100 pt-4">
             {user ? (
               <div className="space-y-2">
-                <div className="flex items-center gap-2 px-3 py-1 text-xs text-slate-500">
-                  <User className="h-4 w-4" />
-                  <span>{user.email}</span>
+                <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600">
+                  <User className="h-4 w-4 text-slate-400 shrink-0" />
+                  <span className="truncate">{user.email}</span>
                 </div>
                 <button
                   type="button"
@@ -173,10 +198,10 @@ export function Navbar({
                     onOpenDashboard();
                     closeMobileMenu();
                   }}
-                  className="w-full flex items-center justify-center gap-2 rounded-lg bg-blue-600 py-2.5 text-center text-sm font-semibold text-white shadow-sm"
+                  className="w-full flex items-center justify-center gap-2 rounded-lg bg-blue-600 py-2.5 text-center text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
                 >
                   <LayoutDashboard className="h-4 w-4" />
-                  <span>Open Dashboard</span>
+                  <span>My Dashboard & Assessments</span>
                 </button>
                 <button
                   type="button"

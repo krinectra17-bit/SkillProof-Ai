@@ -58,7 +58,8 @@ export interface DbSubmission {
   status: SubmissionStatus;
   created_at: string;
   updated_at: string;
-  challenge?: Pick<DbChallenge, 'title' | 'difficulty' | 'slug'>;
+  challenge?: Pick<DbChallenge, 'title' | 'difficulty' | 'slug' | 'rubric'>;
+  assessment_result?: DbAssessmentResult;
 }
 
 export interface DbAssessmentResult {

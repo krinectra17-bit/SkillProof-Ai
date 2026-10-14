@@ -8,9 +8,12 @@ pnpm-debug.log*
 lerna-debug.log*
 
 # Node dependencies & builds
+node_modules/
 node_modules
+dist/
 dist
 dist-ssr
+build/
 *.local
 *.tsbuildinfo
 
@@ -23,6 +26,12 @@ dist-ssr
 *.cert
 credentials.json
 serviceAccountKey.json
+
+# Deployments & coverage
+.vercel/
+.netlify/
+coverage/
+supabase/.temp/
 
 # Editor directories and files
 .vscode/*

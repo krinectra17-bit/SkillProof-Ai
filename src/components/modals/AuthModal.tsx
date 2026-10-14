@@ -6,9 +6,15 @@ interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialMode?: 'login' | 'signup';
+  onLoginSuccess?: () => void;
 }
 
-export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalProps) {
+export function AuthModal({
+  isOpen,
+  onClose,
+  initialMode = 'login',
+  onLoginSuccess,
+}: AuthModalProps) {
   const { signInWithEmail, signUpWithEmail, sendPasswordReset, isConfigured } = useAuth();
 
   const [mode, setMode] = useState<'login' | 'signup' | 'reset'>(initialMode);
@@ -39,6 +45,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
           setErrorMessage(error);
         } else {
           onClose();
+          onLoginSuccess?.();
         }
       } else if (mode === 'signup') {
         if (!displayName.trim()) {
